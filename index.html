@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DIVA SERVICES</title> <!-- JUDUL TAB BROWSER SUDAH DIUBAH DI SINI -->
+    <!-- Memuat Tailwind CSS CDN untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#1e40af', 
+                        'secondary-gray': '#f3f4f6',
+                        'danger-red': '#dc2626',
+                        'success-green': '#10b981',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .modal { transition: opacity 0.3s ease-out, visibility 0.3s ease-out; }
+        .modal.hidden { opacity: 0; visibility: hidden; }
+        .table-wrapper { overflow-x: auto; }
+        .modal-content { transform: translateY(-50px); transition: transform 0.3s ease-out, opacity 0.3s ease-out; }
+        .modal:not(.hidden) .modal-content { transform: translateY(0); }
+        .accordion-header { cursor: pointer; }
+    </style>
+</head>
+<body class="bg-secondary-gray min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-6">
+            <h1 class="text-3xl font-extrabold text-primary-blue mb-2">DIVA SERVICES</h1> <!-- JUDUL UTAMA DI HALAMAN SUDAH DIUBAH DI SINI -->
+            <p class="text-gray-600">Kelola karyawan, pekerjaan, dan catat transaksi. Data disimpan di browser dan akan kadaluarsa otomatis setelah 24 jam.</p>
+        </header>
+
+        <!-- Bagian Notifikasi dan Total -->
+        <div id="notification-area" class="mb-4 hidden p-3 rounded-lg bg-green-100 border border-green-300 text-green-700 font-medium transition duration-300"></div>
+        <div id="expiration-warning" class="mb-4 p-3 rounded-lg bg-yellow-100 border border-yellow-300 text-yellow-700 font-medium hidden">
+            Data kadaluarsa dalam <span id="time-remaining" class="font-bold"></span>.
+        </div>
+        
+        <!-- Kontrol Utama -->
+        <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200 mb-6">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Aksi Cepat</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <button onclick="showModal('employee-modal', null)" class="bg-success-green hover:bg-green-700 text-white font-bold py-3 px-4 rounded-xl transition duration-200 shadow-md">
+                    + Tambah Karyawan
+                </button>
+                <button onclick="showModal('job-type-modal', null)" class="bg-primary-blue hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-xl transition duration-200 shadow-md">
+                    + Tambah Jenis Pekerjaan
+                </button>
+                <button onclick="showModal('transaction-modal', null)" class="bg-orange-500 hover:bg-orange-700 text-white font-bold py-3 px-4 rounded-xl transition duration-200 shadow-md">
+                    + Catat Pekerjaan (Transaksi)
+                </button>
+            </div>
+        </div>
+
+        <!-- FIX: Menambahkan kembali tampilan Total Keseluruhan Gaji -->
+        <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200 mb-6">
+            <h2 class="text-xl font-semibold text-gray-700">Total Keseluruhan Gaji (Semua Karyawan)</h2>
+            <p id="overall-total" class="text-4xl font-bold text-green-600">Rp 0</p>
+        </div>
+
+
+        <!-- Ringkasan Gaji per Karyawan (Laporan) -->
+        <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200 mb-6">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Ringkasan Gaji per Karyawan</h2>
+            <div id="employee-summary-area" class="space-y-3">
+                <!-- Ringkasan akan diisi oleh JS -->
+            </div>
+            <div id="summary-empty-state" class="text-center py-6 text-gray-500 hidden">
+                Tidak ada data karyawan atau transaksi yang dicatat.
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL 1: Manajemen Karyawan -->
+    <div id="employee-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="hideModalOutside('employee-modal', event)">
+        <div class="modal-content bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg mx-4" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold mb-4 text-success-green">Kelola Karyawan</h3>
+            <form id="employee-form" onsubmit="saveEmployee(event)">
+                <input type="hidden" id="employee-id">
+                <div class="mb-4">
+                    <label for="employee-name-input" class="block text-sm font-medium text-gray-700">Nama Karyawan Baru</label>
+                    <input type="text" id="employee-name-input" required placeholder="Contoh: Unyil" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-success-green focus:border-success-green">
+                </div>
+                <div class="flex justify-end space-x-3 mt-4">
+                    <button type="button" onclick="hideModal('employee-modal')" class="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition duration-200">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-success-green text-white rounded-lg hover:bg-green-700 transition duration-200">Simpan/Ubah Karyawan</button>
+                </div>
+            </form>
+
+            <h4 class="text-xl font-semibold mt-6 mb-3 border-t pt-4">Daftar Karyawan Aktif</h4>
+            <div id="employee-list-area" class="space-y-2 max-h-60 overflow-y-auto">
+                <!-- List Karyawan akan diisi oleh JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Manajemen Jenis Pekerjaan -->
+    <div id="job-type-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="hideModalOutside('job-type-modal', event)">
+        <div class="modal-content bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg mx-4" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold mb-4 text-primary-blue">Kelola Jenis Pekerjaan</h3>
+            <form id="job-type-form" onsubmit="saveJobType(event)">
+                <input type="hidden" id="job-type-id">
+                <div class="mb-4">
+                    <label for="job-description-input" class="block text-sm font-medium text-gray-700">Deskripsi Pekerjaan</label>
+                    <input type="text" id="job-description-input" required placeholder="Contoh: Cuci Mobil Premium" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary-blue focus:border-primary-blue">
+                </div>
+                <div class="mb-4">
+                    <label for="job-price-input" class="block text-sm font-medium text-gray-700">Harga per Unit (Rp)</label>
+                    <input type="number" id="job-price-input" required min="1000" placeholder="Contoh: 75000" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-primary-blue focus:border-primary-blue">
+                </div>
+                <div class="flex justify-end space-x-3 mt-4">
+                    <button type="button" onclick="hideModal('job-type-modal')" class="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition duration-200">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-primary-blue text-white rounded-lg hover:bg-blue-800 transition duration-200">Simpan/Ubah Pekerjaan</button>
+                </div>
+            </form>
+
+            <h4 class="text-xl font-semibold mt-6 mb-3 border-t pt-4">Daftar Jenis Pekerjaan</h4>
+            <div id="job-type-list-area" class="space-y-2 max-h-60 overflow-y-auto">
+                <!-- List Jenis Pekerjaan akan diisi oleh JS -->
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL 3: Catat Transaksi Pekerjaan -->
+    <div id="transaction-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="hideModalOutside('transaction-modal', event)">
+        <div class="modal-content bg-white p-6 rounded-xl shadow-2xl w-full max-w-md mx-4" onclick="event.stopPropagation()">
+            <h3 id="transaction-modal-title" class="text-2xl font-bold mb-4 text-orange-500">Catat Pekerjaan (Transaksi)</h3>
+            <form id="transaction-form" onsubmit="saveTransaction(event)">
+                <input type="hidden" id="transaction-id">
+                
+                <div class="mb-4">
+                    <label for="employee-select" class="block text-sm font-medium text-gray-700">Karyawan</label>
+                    <select id="employee-select" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-orange-500 focus:border-orange-500">
+                        <option value="" disabled selected>Pilih Karyawan</option>
+                    </select>
+                </div>
+
+                <div class="mb-4">
+                    <label for="job-type-select" class="block text-sm font-medium text-gray-700">Jenis Pekerjaan</label>
+                    <select id="job-type-select" required onchange="updateTransactionPrice()" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-orange-500 focus:border-orange-500">
+                        <option value="" disabled selected>Pilih Jenis Pekerjaan</option>
+                    </select>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="mb-4">
+                        <label for="transaction-count" class="block text-sm font-medium text-gray-700">Jumlah Unit</label>
+                        <input type="number" id="transaction-count" required min="1" value="1" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-orange-500 focus:border-orange-500">
+                    </div>
+                    <div class="mb-4">
+                        <label for="transaction-price" class="block text-sm font-medium text-gray-700">Harga per Unit (Rp)</label>
+                        <input type="text" id="transaction-price" readonly placeholder="Terisi Otomatis" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 bg-gray-100 font-semibold">
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 mt-4">
+                    <button type="button" onclick="hideModal('transaction-modal')" class="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition duration-200">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-700 transition duration-200">Catat Transaksi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+        // --- Data Global dan Konstanta ---
+        const APP_STORAGE_KEY = 'gajiTerstrukturData';
+        const EXPIRY_DURATION_MS = 24 * 60 * 60 * 1000; // 24 jam
+        
+        // Data master dan transaksi utama
+        let APP_DATA = {
+            lastSaved: 0,
+            nextId: { employee: 1, jobType: 1, transaction: 1 },
+            employees: [], // {id, name}
+            jobTypes: [],  // {id, description, price}
+            transactions: [] // {id, employeeId, jobTypeId, count}
+        };
+
+        // Data Awal untuk demo
+        const INITIAL_EMPLOYEES = [{id: 1, name: 'Unyil'}, {id: 2, name: 'Ayen'}, {id: 3, name: 'Bona'}];
+        const INITIAL_JOB_TYPES = [
+            {id: 1, description: 'Cuci Mobil Standar', price: 50000},
+            {id: 2, description: 'Potong Rumput Kecil', price: 30000},
+            {id: 3, description: 'Pengecatan Tembok (m²)', price: 75000},
+            {id: 4, description: 'Servis AC', price: 150000}
+        ];
+        const INITIAL_TRANSACTIONS = [
+            {id: 1, employeeId: 1, jobTypeId: 1, count: 2}, // Unyil: Cuci Mobil (2x)
+            {id: 2, employeeId: 2, jobTypeId: 2, count: 4}, // Ayen: Potong Rumput (4x)
+            {id: 3, employeeId: 1, jobTypeId: 3, count: 1}, // Unyil: Pengecatan (1x)
+            {id: 4, employeeId: 3, jobTypeId: 4, count: 1}, // Bona: Servis AC (1x)
+        ];
+
+        // --- Fungsi Utility Umum ---
+
+        /**
+         * Mengubah angka menjadi format mata uang Rupiah.
+         */
+        function formatRupiah(number) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(number);
+        }
+        
+        /**
+         * Menampilkan notifikasi singkat.
+         */
+        function showNotification(message, isSuccess = true) {
+            const area = document.getElementById('notification-area');
+            area.textContent = message;
+            area.className = `mb-4 p-3 rounded-lg border font-medium transition duration-300 ${isSuccess ? 'bg-green-100 border-green-300 text-green-700' : 'bg-red-100 border-red-300 text-red-700'} `;
+            area.classList.remove('hidden');
+            
+            setTimeout(() => {
+                area.classList.add('hidden');
+            }, 5000);
+        }
+
+        /**
+         * Menampilkan dan menyembunyikan Modal.
+         */
+        function showModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+            // Refresh data list di modal saat dibuka
+            if (modalId === 'employee-modal') renderEmployeeList();
+            if (modalId === 'job-type-modal') renderJobTypeList();
+            if (modalId === 'transaction-modal') loadTransactionDropdowns();
+        }
+
+        function hideModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            document.getElementById(`${modalId.replace('-modal', '')}-form`).reset(); // Reset form
+        }
+
+        function hideModalOutside(modalId, event) {
+            if (event.target.id === modalId) {
+                hideModal(modalId);
+            }
+        }
+
+        // --- Fungsi Pengelolaan Data (Storage) ---
+
+        function initializeData() {
+            APP_DATA.employees = INITIAL_EMPLOYEES;
+            APP_DATA.jobTypes = INITIAL_JOB_TYPES;
+            APP_DATA.transactions = INITIAL_TRANSACTIONS;
+
+            // Update nextId
+            APP_DATA.nextId.employee = Math.max(...INITIAL_EMPLOYEES.map(e => e.id), 0) + 1;
+            APP_DATA.nextId.jobType = Math.max(...INITIAL_JOB_TYPES.map(j => j.id), 0) + 1;
+            APP_DATA.nextId.transaction = Math.max(...INITIAL_TRANSACTIONS.map(t => t.id), 0) + 1;
+
+            saveData(false); // Jangan tampilkan notif saat inisialisasi
+        }
+
+        function loadData() {
+            const storedData = localStorage.getItem(APP_STORAGE_KEY);
+            if (storedData) {
+                try {
+                    const data = JSON.parse(storedData);
+                    const currentTime = Date.now();
+                    
+                    if (currentTime - data.lastSaved > EXPIRY_DURATION_MS) {
+                        console.log("Data kadaluarsa. Memuat data awal.");
+                        initializeData();
+                        return;
+                    }
+                    APP_DATA = data;
+                    return;
+
+                } catch (e) {
+                    console.error("Gagal memparsing data localStorage:", e);
+                }
+            }
+            initializeData();
+        }
+
+        function saveData(showNotif = true) {
+            APP_DATA.lastSaved = Date.now();
+            try {
+                localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(APP_DATA));
+                renderApp(); 
+                if (showNotif) showNotification('Data berhasil disimpan.', true);
+            } catch (e) {
+                console.error("Gagal menyimpan data ke localStorage:", e);
+                showNotification('Gagal menyimpan data ke browser.', false);
+            }
+        }
+        
+        function updateExpirationCountdown() {
+            const now = Date.now();
+            const expiryTime = APP_DATA.lastSaved + EXPIRY_DURATION_MS;
+            const remaining = expiryTime - now;
+            
+            const warningEl = document.getElementById('expiration-warning');
+            const timeEl = document.getElementById('time-remaining');
+
+            if (remaining > 0) {
+                warningEl.classList.remove('hidden');
+                const hours = Math.floor(remaining / (1000 * 60 * 60));
+                const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((remaining % (1000 * 60)) / 1000);
+                timeEl.textContent = `${hours} jam, ${minutes} menit, ${seconds} detik`;
+            } else {
+                warningEl.classList.add('hidden');
+                // Auto-refresh data on expiry
+                loadData(); 
+            }
+        }
+        setInterval(updateExpirationCountdown, 1000);
+
+        // --- Fungsi Manajemen Karyawan ---
+
+        function renderEmployeeList() {
+            const listArea = document.getElementById('employee-list-area');
+            listArea.innerHTML = '';
+            if (APP_DATA.employees.length === 0) {
+                listArea.innerHTML = '<p class="text-gray-500">Belum ada karyawan yang terdaftar.</p>';
+                return;
+            }
+
+            APP_DATA.employees.forEach(emp => {
+                const item = document.createElement('div');
+                item.className = 'flex justify-between items-center p-2 bg-gray-50 rounded-lg border';
+                item.innerHTML = `
+                    <span class="font-medium">${emp.name}</span>
+                    <button onclick="deleteEmployee(${emp.id})" class="text-danger-red hover:text-red-700 ml-4 text-sm font-semibold">Hapus</button>
+                `;
+                listArea.appendChild(item);
+            });
+        }
+
+        function saveEmployee(event) {
+            event.preventDefault();
+            const name = document.getElementById('employee-name-input').value.trim();
+
+            if (!name) return showNotification('Nama karyawan tidak boleh kosong.', false);
+            
+            // Cek duplikasi
+            if (APP_DATA.employees.some(e => e.name.toLowerCase() === name.toLowerCase())) {
+                showNotification(`Karyawan dengan nama "${name}" sudah ada.`, false);
+                return;
+            }
+
+            const newEmployee = { id: APP_DATA.nextId.employee++, name };
+            APP_DATA.employees.push(newEmployee);
+            
+            document.getElementById('employee-form').reset();
+            renderEmployeeList();
+            saveData();
+        }
+
+        function deleteEmployee(id) {
+            // Cek apakah karyawan ini sudah memiliki transaksi
+            const hasTransactions = APP_DATA.transactions.some(t => t.employeeId === id);
+
+            if (hasTransactions) {
+                if (!confirm('Karyawan ini memiliki catatan transaksi. Menghapus akan menghapus semua transaksinya. Lanjutkan?')) return;
+                // Hapus transaksi terkait
+                APP_DATA.transactions = APP_DATA.transactions.filter(t => t.employeeId !== id);
+            } else {
+                if (!confirm('Yakin ingin menghapus karyawan ini?')) return;
+            }
+
+            APP_DATA.employees = APP_DATA.employees.filter(e => e.id !== id);
+            
+            renderEmployeeList();
+            saveData();
+            showNotification('Karyawan berhasil dihapus.', true);
+        }
+
+        // --- Fungsi Manajemen Jenis Pekerjaan ---
+
+        function renderJobTypeList() {
+            const listArea = document.getElementById('job-type-list-area');
+            listArea.innerHTML = '';
+            if (APP_DATA.jobTypes.length === 0) {
+                listArea.innerHTML = '<p class="text-gray-500">Belum ada jenis pekerjaan yang terdaftar.</p>';
+                return;
+            }
+
+            APP_DATA.jobTypes.forEach(job => {
+                const item = document.createElement('div');
+                item.className = 'flex justify-between items-center p-2 bg-gray-50 rounded-lg border';
+                item.innerHTML = `
+                    <div class="flex-grow">
+                        <span class="font-medium">${job.description}</span>
+                        <span class="text-gray-500 block text-sm">${formatRupiah(job.price)} / Unit</span>
+                    </div>
+                    <button onclick="deleteJobType(${job.id})" class="text-danger-red hover:text-red-700 ml-4 text-sm font-semibold">Hapus</button>
+                `;
+                listArea.appendChild(item);
+            });
+        }
+
+        function saveJobType(event) {
+            event.preventDefault();
+            const description = document.getElementById('job-description-input').value.trim();
+            const price = parseInt(document.getElementById('job-price-input').value);
+
+            if (!description || price <= 0 || isNaN(price)) {
+                return showNotification('Deskripsi dan Harga per Unit harus valid.', false);
+            }
+
+            // Cek duplikasi
+            if (APP_DATA.jobTypes.some(j => j.description.toLowerCase() === description.toLowerCase())) {
+                showNotification(`Jenis pekerjaan "${description}" sudah ada.`, false);
+                return;
+            }
+
+            const newJob = { id: APP_DATA.nextId.jobType++, description, price };
+            APP_DATA.jobTypes.push(newJob);
+            
+            document.getElementById('job-type-form').reset();
+            renderJobTypeList();
+            saveData();
+        }
+
+        function deleteJobType(id) {
+            // Cek apakah jenis pekerjaan ini sudah memiliki transaksi
+            const hasTransactions = APP_DATA.transactions.some(t => t.jobTypeId === id);
+
+            if (hasTransactions) {
+                if (!confirm('Jenis pekerjaan ini sudah pernah dicatat dalam transaksi. Menghapus akan menghapus semua transaksinya. Lanjutkan?')) return;
+                // Hapus transaksi terkait
+                APP_DATA.transactions = APP_DATA.transactions.filter(t => t.jobTypeId !== id);
+            } else {
+                if (!confirm('Yakin ingin menghapus jenis pekerjaan ini?')) return;
+            }
+
+            APP_DATA.jobTypes = APP_DATA.jobTypes.filter(j => j.id !== id);
+            
+            renderJobTypeList();
+            saveData();
+            showNotification('Jenis pekerjaan berhasil dihapus.', true);
+        }
+
+        // --- Fungsi Catat Transaksi ---
+        
+        function loadTransactionDropdowns() {
+            const empSelect = document.getElementById('employee-select');
+            const jobSelect = document.getElementById('job-type-select');
+            
+            // Karyawan
+            empSelect.innerHTML = '<option value="" disabled selected>Pilih Karyawan</option>';
+            APP_DATA.employees.forEach(emp => {
+                const option = document.createElement('option');
+                option.value = emp.id;
+                option.textContent = emp.name;
+                empSelect.appendChild(option);
+            });
+
+            // Jenis Pekerjaan
+            jobSelect.innerHTML = '<option value="" disabled selected>Pilih Jenis Pekerjaan</option>';
+            APP_DATA.jobTypes.forEach(job => {
+                const option = document.createElement('option');
+                option.value = job.id;
+                option.textContent = `${job.description} (${formatRupiah(job.price)})`;
+                option.setAttribute('data-price', job.price);
+                jobSelect.appendChild(option);
+            });
+            
+            // Kosongkan harga saat modal dibuka/dropdown dimuat
+            document.getElementById('transaction-price').value = '';
+        }
+
+        function updateTransactionPrice() {
+            const jobSelect = document.getElementById('job-type-select');
+            const priceInput = document.getElementById('transaction-price');
+            
+            const selectedOption = jobSelect.options[jobSelect.selectedIndex];
+            
+            if (selectedOption && selectedOption.value) {
+                const price = selectedOption.getAttribute('data-price');
+                priceInput.value = formatRupiah(parseInt(price)); // Tampilkan harga dengan format Rupiah
+            } else {
+                priceInput.value = '';
+            }
+        }
+
+        function saveTransaction(event) {
+            event.preventDefault();
+            
+            const employeeId = parseInt(document.getElementById('employee-select').value);
+            const jobTypeId = parseInt(document.getElementById('job-type-select').value);
+            const count = parseInt(document.getElementById('transaction-count').value);
+
+            if (isNaN(employeeId) || isNaN(jobTypeId) || count <= 0 || isNaN(count)) {
+                return showNotification('Semua bidang harus diisi dengan benar.', false);
+            }
+            
+            const newTransaction = { 
+                id: APP_DATA.nextId.transaction++, 
+                employeeId, 
+                jobTypeId, 
+                count 
+            };
+            
+            APP_DATA.transactions.push(newTransaction);
+            document.getElementById('transaction-form').reset();
+            hideModal('transaction-modal');
+            saveData();
+            showNotification('Transaksi pekerjaan berhasil dicatat.', true);
+        }
+
+        // --- Fungsi Pelaporan (Reporting) ---
+
+        function renderEmployeeSummary() {
+            const summaryArea = document.getElementById('employee-summary-area');
+            summaryArea.innerHTML = '';
+            
+            if (APP_DATA.employees.length === 0) {
+                document.getElementById('summary-empty-state').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('summary-empty-state').classList.add('hidden');
+
+            const jobMap = APP_DATA.jobTypes.reduce((map, job) => {
+                map[job.id] = job;
+                return map;
+            }, {});
+
+            APP_DATA.employees.forEach(employee => {
+                const employeeTransactions = APP_DATA.transactions.filter(t => t.employeeId === employee.id);
+                
+                let grandTotal = 0;
+                
+                // Buat item accordion
+                const summaryItem = document.createElement('div');
+                summaryItem.className = 'bg-gray-50 border border-gray-200 rounded-xl overflow-hidden shadow-sm';
+                
+                const header = document.createElement('div');
+                header.className = 'accordion-header p-4 flex justify-between items-center hover:bg-gray-100 transition duration-150';
+                header.onclick = function() {
+                    const content = this.nextElementSibling;
+                    content.classList.toggle('hidden');
+                    this.querySelector('svg').classList.toggle('rotate-180');
+                };
+
+                const content = document.createElement('div');
+                content.className = 'accordion-content hidden p-4 border-t border-gray-200 bg-white';
+                
+                let detailHtml = '<p class="text-sm font-semibold mb-2 text-gray-700">Detail Transaksi:</p>';
+                
+                if (employeeTransactions.length === 0) {
+                    detailHtml += '<p class="text-gray-500 text-sm">Belum ada pekerjaan yang dicatat.</p>';
+                } else {
+                    detailHtml += '<ul class="space-y-1">';
+                    employeeTransactions.forEach(t => {
+                        const job = jobMap[t.jobTypeId];
+                        if (job) {
+                            const transactionTotal = t.count * job.price;
+                            grandTotal += transactionTotal;
+                            detailHtml += `
+                                <li class="text-sm border-b pb-1 last:border-b-0 flex justify-between">
+                                    <span class="text-gray-600">${job.description} (${t.count} Unit)</span>
+                                    <span class="font-medium text-green-700">${formatRupiah(transactionTotal)}</span>
+                                </li>
+                            `;
+                        }
+                    });
+                    detailHtml += '</ul>';
+                }
+                
+                header.innerHTML = `
+                    <div>
+                        <span class="text-lg font-bold text-gray-800">${employee.name}</span>
+                        <p class="text-xs text-gray-500 mt-0.5">${employeeTransactions.length} Transaksi</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span class="text-2xl font-extrabold ${grandTotal > 0 ? 'text-green-600' : 'text-gray-400'}">${formatRupiah(grandTotal)}</span>
+                        <svg class="w-5 h-5 text-primary-blue transform transition duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                `;
+                
+                content.innerHTML = detailHtml;
+                
+                summaryItem.appendChild(header);
+                summaryItem.appendChild(content);
+                summaryArea.appendChild(summaryItem);
+            });
+        }
+
+        function renderApp() {
+            renderEmployeeSummary(); // Ini adalah fokus utama sekarang
+            // Total keseluruhan gaji di seluruh karyawan
+            const overallGrandTotal = APP_DATA.transactions.reduce((total, t) => {
+                const job = APP_DATA.jobTypes.find(j => j.id === t.jobTypeId);
+                if (job) {
+                    return total + (t.count * job.price);
+                }
+                return total;
+            }, 0);
+            
+            // FIX: Memastikan elemen 'overall-total' ada sebelum diakses.
+            const overallTotalElement = document.getElementById('overall-total');
+            if (overallTotalElement) {
+                overallTotalElement.textContent = formatRupiah(overallGrandTotal);
+            }
+        }
+
+        // --- Inisialisasi Aplikasi ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData(); 
+            renderApp(); 
+        });
+
+    </script>
+
+</body>
+</html>
